@@ -7,8 +7,11 @@
   try{userMotionOff=localStorage.getItem('zaq-motion')==='off';}catch{}
   const story=document.querySelector('.tooth-story'),stage=document.querySelector('.tooth-stage'),lane=document.querySelector('.tooth-lane');
   const teeth=[...document.querySelectorAll('[data-tooth]')],selectors=[...document.querySelectorAll('[data-tooth-select]')];
+  /* The sequence length is whatever the markup holds, so trimming the carousel
+     is an HTML edit and never a second edit in here. */
+  const COUNT=teeth.length,LAST=COUNT-1;
   const prev=document.querySelector('#tooth-prev'),next=document.querySelector('#tooth-next'),compactButton=document.querySelector('#tooth-compact');
-  const names=['Motorcycle Assembly','Stair-Climbing Robot','CFD & Heat-Transfer Studies','Terra Explorer Rover','Electric Go-Kart','Solar Desalination Plant','Custom FDM Printer','Kinematic Gear-Drive Vehicle'];
+  const names=['Motorcycle Assembly','Kinematic Gear-Drive Vehicle','Applied CFD: Five Fluid Systems','Stair-Climbing Robot'];
   const projectPicker=document.querySelector('#project-picker');
   const clamp=GearSequence.clamp;
   function motionOff(){return userMotionOff||reduce.matches;}
@@ -45,11 +48,11 @@
     });
     selectors.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
     if(projectPicker)projectPicker.value=String(active);
-    document.querySelector('#tooth-count').textContent=String(active+1).padStart(2,'0')+' OF 08';
-    document.querySelector('.tooth-track i').style.width=((active+1)/8*100)+'%';
-    document.querySelector('#tooth-hint').textContent=active===7?'Last project · keep scrolling to continue ↓':'Scroll to bring the next tooth into view ↓';
-    prev.disabled=active===0;next.textContent=active===7?'Continue ↓':'→';next.setAttribute('aria-label',active===7?'Continue to all projects':'Next project');
-    if(announce)document.querySelector('#tooth-status').textContent=`Project ${active+1} of 8: ${names[active]}`;
+    document.querySelector('#tooth-count').textContent=String(active+1).padStart(2,'0')+' OF '+String(COUNT).padStart(2,'0');
+    document.querySelector('.tooth-track i').style.width=((active+1)/COUNT*100)+'%';
+    document.querySelector('#tooth-hint').textContent=active===LAST?'Last project · keep scrolling to continue ↓':'Scroll to bring the next tooth into view ↓';
+    prev.disabled=active===0;next.textContent=active===LAST?'Continue ↓':'→';next.setAttribute('aria-label',active===LAST?'Continue to all projects':'Next project');
+    if(announce)document.querySelector('#tooth-status').textContent=`Project ${active+1} of ${COUNT}: ${names[active]}`;
   }
   /* The scroll position is the TARGET. What gets painted eases toward it every
      frame, so a coarse wheel step still renders a continuous retract/turn/expand
@@ -69,7 +72,7 @@
   let fromIdx=0,toIdx=0,renderedIdx=0,animStart=0,animating=false,settled=true;
   function targetIndex(){
     const b=bounds();
-    return clamp(Math.floor(clamp((scrollY-b.start)/b.range,0,0.99999)*8),0,7);
+    return clamp(Math.floor(clamp((scrollY-b.start)/b.range,0,0.99999)*COUNT),0,LAST);
   }
   function tick(now){
     animating=false;lastTickAt=now;
@@ -85,7 +88,7 @@
     paint({position:docked?Math.round(position):position,
            index:idx,
            open:docked?open:0,
-           progress:toIdx/8,complete:toIdx===7});
+           progress:toIdx/COUNT,complete:toIdx===LAST});
     if(t<1){animating=true;requestAnimationFrame(tick);}
     else{fromIdx=toIdx;settled=true;}
   }
@@ -97,7 +100,7 @@
        passed, and the down-scroll sequence stops being monotonic. */
     fromIdx=settled?toIdx:renderedIdx;
     toIdx=i;settled=false;animStart=performance.now();
-    if(motionOff()){fromIdx=toIdx;renderedIdx=toIdx;settled=true;paint({position:toIdx,index:toIdx,open:1,progress:toIdx/8,complete:toIdx===7});return;}
+    if(motionOff()){fromIdx=toIdx;renderedIdx=toIdx;settled=true;paint({position:toIdx,index:toIdx,open:1,progress:toIdx/COUNT,complete:toIdx===LAST});return;}
     if(!animating||performance.now()-lastTickAt>400){animating=true;lastTickAt=performance.now();requestAnimationFrame(tick);}
   }
   function updateScroll(){
@@ -126,7 +129,7 @@
     body.classList.toggle('tooth-orbit',enabled);
     compactButton.textContent=enabled?'Compact view':'Scroll view';compactButton.setAttribute('aria-pressed',String(!enabled));
     compactButton.disabled=!roomy.matches||motionOff()||fitFallback;
-    paint({position:active,index:active,open:1,progress:active/8,complete:false});
+    paint({position:active,index:active,open:1,progress:active/COUNT,complete:false});
     if(enabled)schedule();
   }
   function scrollInstant(top){const el=document.documentElement,old=el.style.scrollBehavior;el.style.scrollBehavior='auto';window.scrollTo({top,behavior:'auto'});el.style.scrollBehavior=old;}
@@ -142,8 +145,8 @@
     const anchor=document.querySelector('.tooth-toolbar');
     const before=(!orbit()&&anchor)?anchor.getBoundingClientRect().top:null;
     fromIdx=toIdx;toIdx=index;renderedIdx=index;settled=true;
-    paint({position:index,index,open:1,progress:index/8,complete:false},true);
-    if(orbit()){const b=bounds();scrollInstant(b.start+b.range*(index+.2)/8);return;}
+    paint({position:index,index,open:1,progress:index/COUNT,complete:false},true);
+    if(orbit()){const b=bounds();scrollInstant(b.start+b.range*(index+.2)/COUNT);return;}
     if(!anchor)return;
     requestAnimationFrame(()=>{
       const header=document.querySelector('.header');
@@ -162,8 +165,8 @@
     selectors.forEach(b=>b.addEventListener('click',()=>choose(Number(b.dataset.toothSelect))));
     projectPicker?.addEventListener('change',()=>choose(Number(projectPicker.value)));
     prev.addEventListener('click',()=>choose(active-1));
-    next.addEventListener('click',()=>{if(active===7)(document.querySelector('#all-projects')||document.querySelector('#experience')).scrollIntoView({behavior:motionOff()?'auto':'smooth'});else choose(active+1);});
-    compactButton.addEventListener('click',()=>{compact=!compact;configure();const b=bounds();scrollInstant(orbit()?b.start+b.range*(active+.2)/8:b.start);});
+    next.addEventListener('click',()=>{if(active===LAST)(document.querySelector('#all-projects')||document.querySelector('#experience')).scrollIntoView({behavior:motionOff()?'auto':'smooth'});else choose(active+1);});
+    compactButton.addEventListener('click',()=>{compact=!compact;configure();const b=bounds();scrollInstant(orbit()?b.start+b.range*(active+.2)/COUNT:b.start);});
     addEventListener('scroll',schedule,{passive:true});addEventListener('resize',()=>{fitFallback=false;configure();schedule();},{passive:true});
     story.addEventListener('focusout',schedule);if('ResizeObserver'in window)new ResizeObserver(schedule).observe(lane);
   }
@@ -177,12 +180,12 @@
     if(!orbit())return;
     const i=targetIndex();
     fromIdx=toIdx=renderedIdx=i;settled=true;
-    paint({position:i,index:i,open:1,progress:i/8,complete:i===7});
+    paint({position:i,index:i,open:1,progress:i/COUNT,complete:i===LAST});
     schedule();
   }
   addEventListener('pageshow',e=>{if(e.persisted)resync();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)resync();});
-  motionButton.addEventListener('click',()=>{const inside=story&&story.getBoundingClientRect().top<100&&story.getBoundingClientRect().bottom>100;userMotionOff=!userMotionOff;try{localStorage.setItem('zaq-motion',userMotionOff?'off':'on');}catch{}configure();if(inside){const b=bounds();scrollInstant(orbit()?b.start+b.range*(active+.2)/8:b.start);}});
+  motionButton.addEventListener('click',()=>{const inside=story&&story.getBoundingClientRect().top<100&&story.getBoundingClientRect().bottom>100;userMotionOff=!userMotionOff;try{localStorage.setItem('zaq-motion',userMotionOff?'off':'on');}catch{}configure();if(inside){const b=bounds();scrollInstant(orbit()?b.start+b.range*(active+.2)/COUNT:b.start);}});
   reduce.addEventListener('change',configure);roomy.addEventListener('change',configure);configure();
   const menu=document.querySelector('.mobile-menu'),nav=document.querySelector('nav');
   function closeMenu(){menu.setAttribute('aria-expanded','false');nav.classList.remove('open');menu.textContent='Menu +';}
