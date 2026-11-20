@@ -18,7 +18,10 @@
   function orbit(){return body.classList.contains('tooth-orbit');}
   function bounds(){return {start:story.getBoundingClientRect().top+scrollY-80,range:Math.max(1,story.offsetHeight-stage.offsetHeight)};}
   function paint(s,announce=false){
-    state=s;active=s.index;
+    /* An index past the end would hide every tooth and leave an empty gear band,
+       which is what a cached older copy of this file did against newer markup.
+       Clamping means a count mismatch degrades to a wrong project, never a blank one. */
+    state=s;active=clamp(s.index,0,LAST);
     const h=lane.clientHeight,w=lane.clientWidth,fullW=w-230,fullH=Math.min(470,Math.max(370,h-80)),cy=h/2,cx=-55,r=245;
     story.style.setProperty('--tooth-angle',(-s.position*60)+'deg');
     story.style.setProperty('--lane-middle',cy+'px');
